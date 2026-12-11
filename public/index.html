@@ -96,6 +96,32 @@
   </div>
 </div>
 
+<!-- 修改密码弹窗 -->
+<div class="modal-backdrop" id="pwdModal" role="dialog" aria-modal="true" aria-labelledby="pwdModalTitle">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="pwdModalTitle">修改密码</h3>
+      <button type="button" class="modal-close btn-ghost" id="closePwdModal">关闭</button>
+    </div>
+    <div class="form-msg" id="pwdMsg"></div>
+    <form id="pwdForm">
+      <div class="field">
+        <label for="oldPass">原密码</label>
+        <input type="password" id="oldPass" required autocomplete="current-password" placeholder="输入当前密码">
+      </div>
+      <div class="field">
+        <label for="newPass">新密码（至少 6 位）</label>
+        <input type="password" id="newPass" required minlength="6" maxlength="64" autocomplete="new-password" placeholder="输入新密码">
+      </div>
+      <div class="field">
+        <label for="confirmPass">确认新密码</label>
+        <input type="password" id="confirmPass" required minlength="6" maxlength="64" autocomplete="new-password" placeholder="再次输入新密码">
+      </div>
+      <button type="submit" class="btn-primary" style="width:100%">确认修改密码</button>
+    </form>
+  </div>
+</div>
+
 <!-- 攻略阅读弹窗 -->
 <div class="modal-backdrop" id="guideModal" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
   <div class="modal modal-lg">
@@ -169,8 +195,14 @@ function updateUserUI() {
     adminNav.style.display = isAdmin ? '' : 'none';
     box.innerHTML =
       (isAdmin ? '<a class="btn-sm" style="border:1px solid var(--gold);color:var(--gold);padding:5px 9px;border-radius:8px;font-size:12px" href="/admin.html">后台</a>' : '') +
-      '<span class="user-pill">' + esc(currentUser.nickname) + (isAdmin ? '<span class="role-tag">管理</span>' : '') + '</span>' +
+      '<button type="button" class="user-pill" id="openPwdBtn" title="点击修改密码" style="cursor:pointer">' + esc(currentUser.nickname) + (isAdmin ? '<span class="role-tag">管理</span>' : '') + '</button>' +
       '<button type="button" class="btn-ghost btn-sm" id="logoutBtn">退出</button>';
+    $('openPwdBtn').onclick = () => {
+      $('pwdMsg').textContent = '';
+      $('pwdMsg').className = 'form-msg';
+      $('pwdForm').reset();
+      $('pwdModal').classList.add('open');
+    };
     $('logoutBtn').onclick = async () => {
       await fetch('/api/auth/logout', { method: 'POST' });
       currentUser = null;
@@ -332,9 +364,39 @@ function openAuthModal(mode = 'login', notice = '') {
 $('tabLogin').onclick = () => { showAuthMsg('', ''); switchAuthTab('login'); };
 $('tabRegister').onclick = () => { showAuthMsg('', ''); switchAuthTab('register'); };
 $('closeAuthModal').onclick = () => $('authModal').classList.remove('open');
+$('closePwdModal').onclick = () => $('pwdModal').classList.remove('open');
 $('closeGuideModal').onclick = () => $('guideModal').classList.remove('open');
 $('authModal').onclick = e => { if (e.target === $('authModal')) $('authModal').classList.remove('open'); };
+$('pwdModal').onclick = e => { if (e.target === $('pwdModal')) $('pwdModal').classList.remove('open'); };
 $('guideModal').onclick = e => { if (e.target === $('guideModal')) $('guideModal').classList.remove('open'); };
+
+$('pwdForm').onsubmit = async e => {
+  e.preventDefault();
+  const msg = $('pwdMsg');
+  msg.textContent = ''; msg.className = 'form-msg';
+  const oldPassword = $('oldPass').value;
+  const newPassword = $('newPass').value;
+  const confirmPassword = $('confirmPass').value;
+  if (newPassword !== confirmPassword) {
+    msg.textContent = '两次输入的新密码不一致';
+    msg.className = 'form-msg err';
+    return;
+  }
+  const res = await fetch('/api/auth/change-password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ oldPassword, newPassword })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    msg.textContent = data.error || '修改失败';
+    msg.className = 'form-msg err';
+    return;
+  }
+  msg.textContent = '密码修改成功！其他设备的登录态已自动退出。';
+  msg.className = 'form-msg ok';
+  $('pwdForm').reset();
+};
 
 $('loginForm').onsubmit = async e => {
   e.preventDefault();

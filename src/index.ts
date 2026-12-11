@@ -292,6 +292,54 @@ app.post('/api/auth/logout', async c => {
 
 app.get('/api/auth/me', c => c.json({ user: c.get('user') }));
 
+// Auth: Change Password
+app.post('/api/auth/change-password', async c => {
+  const user = c.get('user');
+  if (!user) return c.json({ error: '请先登录' }, 401);
+
+  const body = await c.req.json().catch(() => null);
+  if (!body || typeof body !== 'object') {
+    return c.json({ error: '请求格式不正确' }, 400);
+  }
+
+  const oldPassword = String(body.oldPassword ?? '');
+  const newPassword = String(body.newPassword ?? '');
+  if (!oldPassword || !newPassword) {
+    return c.json({ error: '请输入原密码和新密码' }, 400);
+  }
+  if (newPassword.length < 6 || newPassword.length > 64) {
+    return c.json({ error: '新密码长度需在 6~64 位之间' }, 400);
+  }
+  if (oldPassword === newPassword) {
+    return c.json({ error: '新密码不能与原密码相同' }, 400);
+  }
+
+  const row = await c.env.DB.prepare('SELECT password_hash FROM users WHERE id = ?')
+    .bind(user.id)
+    .first<{ password_hash: string }>();
+  if (!row) return c.json({ error: '用户不存在' }, 404);
+
+  const valid = await verifyPassword(oldPassword, row.password_hash);
+  if (!valid) {
+    return c.json({ error: '原密码不正确' }, 401);
+  }
+
+  const newHash = await hashPassword(newPassword);
+  const rawToken = getCookie(c, SESSION_COOKIE);
+  const currentTokenHash = rawToken ? await sha256Hex(rawToken) : '';
+
+  await c.env.DB.batch([
+    c.env.DB.prepare('UPDATE users SET password_hash = ? WHERE id = ?').bind(newHash, user.id),
+    c.env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?').bind(
+      user.id,
+      currentTokenHash
+    )
+  ]);
+
+  await logEvent(c, { action: 'change_password', detail: '用户自行修改密码' });
+  return c.json({ ok: true });
+});
+
 // Public Tools Directory
 app.get('/api/tools', async c => {
   const { results } = await c.env.DB.prepare(
