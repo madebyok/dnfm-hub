@@ -152,11 +152,33 @@
   </div>
 </main>
 
+<!-- 重置用户密码弹窗 -->
+<div class="modal-backdrop" id="resetPwdModal" role="dialog" aria-modal="true" aria-labelledby="resetPwdTitle">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="resetPwdTitle">重置用户密码</h3>
+      <button type="button" class="modal-close btn-ghost" id="closeResetPwd">关闭</button>
+    </div>
+    <div class="form-msg" id="resetPwdMsg"></div>
+    <form id="resetPwdForm">
+      <input type="hidden" id="rpUserId">
+      <div class="field">
+        <label id="rpTargetLabel">目标用户</label>
+        <input type="text" id="rpNewPass" required minlength="6" maxlength="64" placeholder="输入新的临时密码（至少 6 位）">
+      </div>
+      <div style="display:flex;gap:8px">
+        <button type="button" class="btn-ghost" id="genRandPwd" style="white-space:nowrap">随机生成</button>
+        <button type="submit" class="btn-primary" style="flex:1">确认重置密码</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let guidesCache = [], toolsCache = [];
+let guidesCache = [], toolsCache = [], currentAdminId = null;
 
 async function api(url, opts = {}) {
   const res = await fetch(url, opts);
@@ -206,17 +228,32 @@ async function loadStats() {
 
 async function loadUsers() {
   const { users } = await api('/api/admin/users');
-  $('usersRows').innerHTML = users.map(u =>
-    '<tr><td>' + u.id + '</td><td><b>' + esc(u.username) + '</b><br><small style="color:var(--dim)">' + esc(u.nickname) + '</small></td>' +
-    '<td><span class="badge ' + (u.role === 'admin' ? 'badge-gold' : 'badge-muted') + '">' + (u.role === 'admin' ? '管理员' : '普通用户') + '</span></td>' +
-    '<td><span class="badge ' + (u.status === 'active' ? 'badge-cyan' : 'badge-soul') + '">' + (u.status === 'active' ? '正常' : '已停用') + '</span></td>' +
-    '<td>' + esc(u.register_day) + '</td><td>' + esc((u.last_login_at || '—').slice(0, 16)) + '</td>' +
-    '<td><div style="display:flex;gap:6px;flex-wrap:wrap">' +
-      '<button type="button" class="btn-sm" data-role="' + u.id + '" data-next="' + (u.role === 'admin' ? 'user' : 'admin') + '">' + (u.role === 'admin' ? '降为普通' : '设为管理') + '</button>' +
-      '<button type="button" class="btn-sm ' + (u.status === 'active' ? 'btn-danger' : 'btn-primary') + '" data-status="' + u.id + '" data-next="' + (u.status === 'active' ? 'disabled' : 'active') + '">' + (u.status === 'active' ? '停用' : '启用') + '</button>' +
-    '</div></td></tr>'
-  ).join('');
+  $('usersRows').innerHTML = users.map(u => {
+    const isSelf = u.id === currentAdminId;
+    const actions = isSelf
+      ? '<span class="badge badge-muted">当前账号</span>'
+      : '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+          '<button type="button" class="btn-sm" data-reset-pwd="' + u.id + '" data-uname="' + esc(u.username) + '">重置密码</button>' +
+          '<button type="button" class="btn-sm" data-role="' + u.id + '" data-next="' + (u.role === 'admin' ? 'user' : 'admin') + '">' + (u.role === 'admin' ? '降为普通' : '设为管理') + '</button>' +
+          '<button type="button" class="btn-sm ' + (u.status === 'active' ? 'btn-danger' : 'btn-primary') + '" data-status="' + u.id + '" data-next="' + (u.status === 'active' ? 'disabled' : 'active') + '">' + (u.status === 'active' ? '停用' : '启用') + '</button>' +
+        '</div>';
+    return '<tr><td>' + u.id + '</td><td><b>' + esc(u.username) + '</b><br><small style="color:var(--dim)">' + esc(u.nickname) + '</small></td>' +
+      '<td><span class="badge ' + (u.role === 'admin' ? 'badge-gold' : 'badge-muted') + '">' + (u.role === 'admin' ? '管理员' : '普通用户') + '</span></td>' +
+      '<td><span class="badge ' + (u.status === 'active' ? 'badge-cyan' : 'badge-soul') + '">' + (u.status === 'active' ? '正常' : '已停用') + '</span></td>' +
+      '<td>' + esc(u.register_day) + '</td><td>' + esc((u.last_login_at || '—').slice(0, 16)) + '</td>' +
+      '<td>' + actions + '</td></tr>';
+  }).join('');
 
+  $('usersRows').querySelectorAll('[data-reset-pwd]').forEach(btn => {
+    btn.onclick = () => {
+      $('rpUserId').value = btn.dataset.resetPwd;
+      $('rpTargetLabel').textContent = '为用户「' + btn.dataset.uname + '」设置新密码';
+      $('rpNewPass').value = '';
+      $('resetPwdMsg').textContent = '';
+      $('resetPwdMsg').className = 'form-msg';
+      $('resetPwdModal').classList.add('open');
+    };
+  });
   $('usersRows').querySelectorAll('[data-role]').forEach(btn => {
     btn.onclick = async () => {
       try {
@@ -376,6 +413,36 @@ async function loadLogs() {
 }
 $('logFilter').onchange = loadLogs;
 
+$('closeResetPwd').onclick = () => $('resetPwdModal').classList.remove('open');
+$('resetPwdModal').onclick = e => { if (e.target === $('resetPwdModal')) $('resetPwdModal').classList.remove('open'); };
+$('genRandPwd').onclick = () => {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+  let out = '';
+  const arr = new Uint8Array(10);
+  crypto.getRandomValues(arr);
+  for (const n of arr) out += chars[n % chars.length];
+  $('rpNewPass').value = out;
+};
+$('resetPwdForm').onsubmit = async e => {
+  e.preventDefault();
+  const msg = $('resetPwdMsg');
+  msg.textContent = ''; msg.className = 'form-msg';
+  try {
+    const id = $('rpUserId').value;
+    const newPassword = $('rpNewPass').value;
+    await api('/api/admin/users/' + id + '/reset-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ newPassword })
+    });
+    msg.textContent = '重置成功！请把新密码发给对方（对方旧登录态已失效）。';
+    msg.className = 'form-msg ok';
+  } catch (err) {
+    msg.textContent = err.message;
+    msg.className = 'form-msg err';
+  }
+};
+
 async function boot() {
   try {
     const { user } = await api('/api/auth/me');
@@ -384,6 +451,7 @@ async function boot() {
       $('guardMsg').innerHTML = '<p style="margin:0 0 12px">仅管理员可访问后台。请先回到首页使用管理员账号登录（首个注册用户会自动成为管理员）。</p><a class="btn-primary" style="display:inline-block;padding:8px 14px;border-radius:9px" href="/">返回首页登录</a>';
       return;
     }
+    currentAdminId = user.id;
     $('adminApp').style.display = '';
     loadStats();
   } catch (e) {

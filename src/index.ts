@@ -576,6 +576,40 @@ app.patch('/api/admin/users/:id', async c => {
   return c.json({ ok: true });
 });
 
+app.post('/api/admin/users/:id/reset-password', async c => {
+  const id = Number(c.req.param('id'));
+  const currentUser = c.get('user')!;
+  if (!Number.isInteger(id) || id <= 0) return c.json({ error: '用户 ID 无效' }, 400);
+  if (id === currentUser.id) {
+    return c.json({ error: '不能在此重置自己的密码，请在首页右上角修改密码' }, 400);
+  }
+  const body = await c.req.json().catch(() => null);
+  const newPassword = String(body?.newPassword ?? '');
+  if (newPassword.length < 6 || newPassword.length > 64) {
+    return c.json({ error: '新密码长度需在 6~64 位之间' }, 400);
+  }
+
+  const target = await c.env.DB.prepare('SELECT id, username FROM users WHERE id = ?')
+    .bind(id)
+    .first<{ id: number; username: string }>();
+  if (!target) return c.json({ error: '用户不存在' }, 404);
+
+  const newHash = await hashPassword(newPassword);
+  await c.env.DB.batch([
+    c.env.DB.prepare('UPDATE users SET password_hash = ? WHERE id = ?').bind(newHash, id),
+    c.env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id)
+  ]);
+
+  await logEvent(c, {
+    action: 'admin_update',
+    targetType: 'user',
+    targetId: id,
+    detail: `重置用户 ${target.username} 的密码`
+  });
+
+  return c.json({ ok: true });
+});
+
 // Admin Guides CRUD
 app.get('/api/admin/guides', async c => {
   const { results } = await c.env.DB.prepare(
