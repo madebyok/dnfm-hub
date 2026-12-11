@@ -356,8 +356,13 @@ thead th{color:var(--dim);font-size:12px;font-weight:600;border-bottom:1px solid
 .empty{text-align:center;padding:32px 12px;color:var(--dim)}
 
 @media(max-width:680px){
-  .topbar-inner{padding:8px 12px}
+  .topbar-inner{padding:8px 10px;gap:8px}
+  .brand{font-size:14.5px;min-width:0;overflow:hidden;text-overflow:ellipsis}
   .nav-links{display:none}
+  .user-box{gap:5px;flex-shrink:0}
+  .user-box a,.user-box button{white-space:nowrap;flex-shrink:0;padding:4px 8px!important;font-size:12px!important;min-height:30px}
+  .user-pill{max-width:88px;padding:4px 8px;font-size:12px}
+  .user-pill .role-tag{display:none}
   .wrap{padding:14px 12px 56px}
   .hero{padding:16px}
   input[type=text],input[type=password],input[type=number],input[type=search],select,textarea{font-size:16px}
