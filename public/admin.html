@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#111219">
+<title>管理后台 · DNF 手游百宝箱</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/"><span class="brand-dot"></span><span>管理后台 · DNF 手游百宝箱</span></a>
+    <div class="user-box">
+      <a class="btn-ghost btn-sm" style="border:1px solid var(--edge);padding:6px 10px;border-radius:8px;font-size:13px" href="/">← 返回首页</a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="guardMsg" class="panel" style="display:none"></div>
+
+  <div id="adminApp" style="display:none">
+    <div class="admin-tabs">
+      <button type="button" class="pill active" data-tab="stats">数据概览</button>
+      <button type="button" class="pill" data-tab="users">用户管理</button>
+      <button type="button" class="pill" data-tab="guides">攻略管理</button>
+      <button type="button" class="pill" data-tab="tools">黄页工具</button>
+      <button type="button" class="pill" data-tab="logs">操作日志</button>
+    </div>
+
+    <!-- 1. 概览 -->
+    <section id="pane-stats">
+      <div class="stat-grid" id="statCards"></div>
+      <div class="panel">
+        <h3 style="margin:0 0 10px">近 7 天活跃趋势</h3>
+        <div class="table-wrap"><table><thead><tr><th>日期（北京时间）</th><th>总事件数</th><th>活跃登录用户</th></tr></thead><tbody id="dailyRows"></tbody></table></div>
+      </div>
+      <div class="tool-grid">
+        <div class="panel" style="margin:0">
+          <h3 style="margin:0 0 10px">热门工具排行</h3>
+          <div class="table-wrap"><table><thead><tr><th>工具</th><th>使用次数</th></tr></thead><tbody id="topToolsRows"></tbody></table></div>
+        </div>
+        <div class="panel" style="margin:0">
+          <h3 style="margin:0 0 10px">热门攻略排行</h3>
+          <div class="table-wrap"><table><thead><tr><th>攻略标题</th><th>阅读量</th></tr></thead><tbody id="topGuidesRows"></tbody></table></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 用户管理 -->
+    <section id="pane-users" style="display:none">
+      <div class="panel">
+        <h3 style="margin:0 0 12px">注册用户列表</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>用户名 / 昵称</th><th>角色</th><th>状态</th><th>注册日期</th><th>最后登录</th><th>操作</th></tr></thead>
+            <tbody id="usersRows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 攻略管理 -->
+    <section id="pane-guides" style="display:none">
+      <div class="panel">
+        <div class="sec-head" style="margin:0 0 12px">
+          <h3 style="margin:0">发布 / 编辑攻略</h3>
+          <button type="button" class="btn-ghost btn-sm" id="resetGuideForm">新建攻略</button>
+        </div>
+        <form id="guideForm">
+          <input type="hidden" id="gId">
+          <div class="field"><label>标题</label><input type="text" id="gTitle" required placeholder="输入攻略标题"></div>
+          <div class="tool-grid" style="margin-bottom:12px">
+            <div class="field" style="margin:0"><label>分类</label><input type="text" id="gCategory" value="版本攻略"></div>
+            <div class="field" style="margin:0"><label>标签（逗号分隔）</label><input type="text" id="gTags" placeholder="例如：80级,跨界,打造"></div>
+          </div>
+          <div class="field"><label>简介（列表与锁定预览显示）</label><input type="text" id="gSummary" placeholder="一句话概述攻略亮点"></div>
+          <div class="field"><label>正文（支持 Markdown：## 标题、**加粗**、- 列表、`代码`、> 引用）</label><textarea id="gContent" placeholder="输入详细攻略内容..."></textarea></div>
+          <div class="pills" style="margin-bottom:14px">
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px"><input type="checkbox" id="gLoginReq"> 仅登录可见</label>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px"><input type="checkbox" id="gPinned"> 置顶</label>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px"><input type="checkbox" id="gPublished" checked> 立即发布</label>
+          </div>
+          <button type="submit" class="btn-primary">保存攻略</button>
+        </form>
+      </div>
+      <div class="panel">
+        <h3 style="margin:0 0 10px">已有攻略</h3>
+        <div class="table-wrap"><table><thead><tr><th>标题</th><th>分类</th><th>权限</th><th>阅读</th><th>操作</th></tr></thead><tbody id="guidesRows"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- 4. 黄页工具管理 -->
+    <section id="pane-tools" style="display:none">
+      <div class="panel">
+        <div class="sec-head" style="margin:0 0 12px">
+          <h3 style="margin:0">新增 / 编辑工具</h3>
+          <button type="button" class="btn-ghost btn-sm" id="resetToolForm">新建工具</button>
+        </div>
+        <form id="toolForm">
+          <input type="hidden" id="tId">
+          <div class="tool-grid" style="margin-bottom:12px">
+            <div class="field" style="margin:0"><label>唯一标识 (slug)</label><input type="text" id="tSlug" required placeholder="例如：damage-calc"></div>
+            <div class="field" style="margin:0"><label>工具名称</label><input type="text" id="tName" required placeholder="例如：80级伤害计算器"></div>
+            <div class="field" style="margin:0"><label>分类</label><input type="text" id="tCategory" value="实用工具"></div>
+            <div class="field" style="margin:0"><label>角标（选填）</label><input type="text" id="tBadge" placeholder="例如：新上线 / 热门"></div>
+          </div>
+          <div class="tool-grid" style="margin-bottom:12px">
+            <div class="field" style="margin:0"><label>链接（站内路径如 /tools/xxx.html 或完整 https://）</label><input type="text" id="tUrl" required></div>
+            <div class="field" style="margin:0"><label>排序（数字越小越靠前）</label><input type="number" id="tSort" value="100"></div>
+          </div>
+          <div class="field"><label>简介</label><input type="text" id="tSummary" placeholder="简要说明工具用途"></div>
+          <div class="pills" style="margin-bottom:14px">
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px"><input type="checkbox" id="tLoginReq"> 需要登录</label>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px"><input type="checkbox" id="tEnabled" checked> 启用显示</label>
+          </div>
+          <button type="submit" class="btn-primary">保存工具</button>
+        </form>
+      </div>
+      <div class="panel">
+        <h3 style="margin:0 0 10px">已有工具</h3>
+        <div class="table-wrap"><table><thead><tr><th>名称</th><th>链接</th><th>权限</th><th>使用次数</th><th>操作</th></tr></thead><tbody id="toolsRows"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- 5. 操作与使用日志 -->
+    <section id="pane-logs" style="display:none">
+      <div class="panel">
+        <div class="sec-head" style="margin:0 0 12px">
+          <h3 style="margin:0">操作与使用日志（最近 100 条）</h3>
+          <select id="logFilter" style="width:auto;min-width:140px">
+            <option value="">全部动作</option>
+            <option value="register">新用户注册</option>
+            <option value="login">用户登录</option>
+            <option value="use_tool">使用工具</option>
+            <option value="save_tool_state">云端保存配置</option>
+            <option value="view_guide">阅读攻略</option>
+            <option value="admin_update">后台管理操作</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>时间 (UTC)</th><th>用户</th><th>动作</th><th>目标 / 详情</th><th>IP</th></tr></thead>
+            <tbody id="logsRows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let guidesCache = [], toolsCache = [];
+
+async function api(url, opts = {}) {
+  const res = await fetch(url, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || '请求失败');
+  return data;
+}
+
+document.querySelectorAll('.admin-tabs .pill').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.admin-tabs .pill').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const tab = btn.dataset.tab;
+    ['stats','users','guides','tools','logs'].forEach(t => {
+      $('pane-' + t).style.display = t === tab ? '' : 'none';
+    });
+    if (tab === 'stats') loadStats();
+    if (tab === 'users') loadUsers();
+    if (tab === 'guides') loadGuides();
+    if (tab === 'tools') loadTools();
+    if (tab === 'logs') loadLogs();
+  };
+});
+
+async function loadStats() {
+  const s = await api('/api/admin/stats');
+  $('statCards').innerHTML = [
+    ['总用户数', s.totalUsers],
+    ['今日注册 / 上限', s.todayRegistrations + ' / ' + s.maxDailyRegistrations],
+    ['今日活跃事件', s.todayEvents],
+    ['启用工具数', s.activeTools],
+    ['攻略总数', s.totalGuides]
+  ].map(([k, v]) => '<div class="stat-box"><small>' + k + '</small><strong>' + esc(v) + '</strong></div>').join('');
+
+  $('dailyRows').innerHTML = (s.recentDaily || []).map(r =>
+    '<tr><td>' + esc(r.day) + '</td><td>' + r.events + '</td><td>' + r.active_users + '</td></tr>'
+  ).join('') || '<tr><td colspan="3" class="empty">暂无数据</td></tr>';
+
+  $('topToolsRows').innerHTML = (s.topTools || []).map(t =>
+    '<tr><td>' + esc(t.name) + '</td><td>' + t.use_count + '</td></tr>'
+  ).join('') || '<tr><td colspan="2" class="empty">暂无</td></tr>';
+
+  $('topGuidesRows').innerHTML = (s.topGuides || []).map(g =>
+    '<tr><td>' + esc(g.title) + '</td><td>' + g.view_count + '</td></tr>'
+  ).join('') || '<tr><td colspan="2" class="empty">暂无</td></tr>';
+}
+
+async function loadUsers() {
+  const { users } = await api('/api/admin/users');
+  $('usersRows').innerHTML = users.map(u =>
+    '<tr><td>' + u.id + '</td><td><b>' + esc(u.username) + '</b><br><small style="color:var(--dim)">' + esc(u.nickname) + '</small></td>' +
+    '<td><span class="badge ' + (u.role === 'admin' ? 'badge-gold' : 'badge-muted') + '">' + (u.role === 'admin' ? '管理员' : '普通用户') + '</span></td>' +
+    '<td><span class="badge ' + (u.status === 'active' ? 'badge-cyan' : 'badge-soul') + '">' + (u.status === 'active' ? '正常' : '已停用') + '</span></td>' +
+    '<td>' + esc(u.register_day) + '</td><td>' + esc((u.last_login_at || '—').slice(0, 16)) + '</td>' +
+    '<td><div style="display:flex;gap:6px;flex-wrap:wrap">' +
+      '<button type="button" class="btn-sm" data-role="' + u.id + '" data-next="' + (u.role === 'admin' ? 'user' : 'admin') + '">' + (u.role === 'admin' ? '降为普通' : '设为管理') + '</button>' +
+      '<button type="button" class="btn-sm ' + (u.status === 'active' ? 'btn-danger' : 'btn-primary') + '" data-status="' + u.id + '" data-next="' + (u.status === 'active' ? 'disabled' : 'active') + '">' + (u.status === 'active' ? '停用' : '启用') + '</button>' +
+    '</div></td></tr>'
+  ).join('');
+
+  $('usersRows').querySelectorAll('[data-role]').forEach(btn => {
+    btn.onclick = async () => {
+      try {
+        await api('/api/admin/users/' + btn.dataset.role, {
+          method: 'PATCH', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ role: btn.dataset.next })
+        });
+        loadUsers();
+      } catch (e) { alert(e.message); }
+    };
+  });
+  $('usersRows').querySelectorAll('[data-status]').forEach(btn => {
+    btn.onclick = async () => {
+      try {
+        await api('/api/admin/users/' + btn.dataset.status, {
+          method: 'PATCH', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ status: btn.dataset.next })
+        });
+        loadUsers();
+      } catch (e) { alert(e.message); }
+    };
+  });
+}
+
+async function loadGuides() {
+  const { guides } = await api('/api/admin/guides');
+  guidesCache = guides;
+  $('guidesRows').innerHTML = guides.map(g =>
+    '<tr><td><b>' + esc(g.title) + '</b></td><td>' + esc(g.category) + '</td>' +
+    '<td>' + (g.login_required ? '<span class="badge badge-soul">登录可见</span>' : '<span class="badge badge-muted">公开</span>') + '</td>' +
+    '<td>' + g.view_count + '</td>' +
+    '<td><div style="display:flex;gap:6px"><button type="button" class="btn-sm" data-edit-g="' + g.id + '">编辑</button>' +
+    '<button type="button" class="btn-sm btn-danger" data-del-g="' + g.id + '">删除</button></div></td></tr>'
+  ).join('') || '<tr><td colspan="5" class="empty">暂无攻略</td></tr>';
+
+  $('guidesRows').querySelectorAll('[data-edit-g]').forEach(btn => {
+    btn.onclick = () => {
+      const g = guidesCache.find(x => x.id === Number(btn.dataset.editG));
+      if (!g) return;
+      $('gId').value = g.id;
+      $('gTitle').value = g.title;
+      $('gCategory').value = g.category;
+      $('gTags').value = g.tags;
+      $('gSummary').value = g.summary;
+      $('gContent').value = g.content;
+      $('gLoginReq').checked = Boolean(g.login_required);
+      $('gPinned').checked = Boolean(g.pinned);
+      $('gPublished').checked = Boolean(g.published);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+  });
+  $('guidesRows').querySelectorAll('[data-del-g]').forEach(btn => {
+    btn.onclick = async () => {
+      if (!confirm('确定删除这篇攻略吗？')) return;
+      await api('/api/admin/guides/' + btn.dataset.delG, { method: 'DELETE' });
+      loadGuides();
+    };
+  });
+}
+
+$('resetGuideForm').onclick = () => { $('guideForm').reset(); $('gId').value = ''; $('gPublished').checked = true; };
+$('guideForm').onsubmit = async e => {
+  e.preventDefault();
+  const id = $('gId').value;
+  const payload = {
+    title: $('gTitle').value.trim(),
+    category: $('gCategory').value.trim(),
+    tags: $('gTags').value.trim(),
+    summary: $('gSummary').value.trim(),
+    content: $('gContent').value,
+    login_required: $('gLoginReq').checked,
+    pinned: $('gPinned').checked,
+    published: $('gPublished').checked
+  };
+  await api(id ? '/api/admin/guides/' + id : '/api/admin/guides', {
+    method: id ? 'PUT' : 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  $('resetGuideForm').click();
+  loadGuides();
+};
+
+async function loadTools() {
+  const { tools } = await api('/api/admin/tools');
+  toolsCache = tools;
+  $('toolsRows').innerHTML = tools.map(t =>
+    '<tr><td><b>' + esc(t.name) + '</b><br><small style="color:var(--dim)">' + esc(t.slug) + '</small></td>' +
+    '<td>' + esc(t.url) + '</td>' +
+    '<td>' + (t.login_required ? '<span class="badge badge-soul">需登录</span>' : '<span class="badge badge-muted">公开</span>') + '</td>' +
+    '<td>' + t.use_count + '</td>' +
+    '<td><div style="display:flex;gap:6px"><button type="button" class="btn-sm" data-edit-t="' + t.id + '">编辑</button>' +
+    '<button type="button" class="btn-sm btn-danger" data-del-t="' + t.id + '">删除</button></div></td></tr>'
+  ).join('') || '<tr><td colspan="5" class="empty">暂无工具</td></tr>';
+
+  $('toolsRows').querySelectorAll('[data-edit-t]').forEach(btn => {
+    btn.onclick = () => {
+      const t = toolsCache.find(x => x.id === Number(btn.dataset.editT));
+      if (!t) return;
+      $('tId').value = t.id;
+      $('tSlug').value = t.slug;
+      $('tSlug').disabled = true;
+      $('tName').value = t.name;
+      $('tCategory').value = t.category;
+      $('tBadge').value = t.badge;
+      $('tUrl').value = t.url;
+      $('tSort').value = t.sort_order;
+      $('tSummary').value = t.summary;
+      $('tLoginReq').checked = Boolean(t.login_required);
+      $('tEnabled').checked = Boolean(t.enabled);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+  });
+  $('toolsRows').querySelectorAll('[data-del-t]').forEach(btn => {
+    btn.onclick = async () => {
+      if (!confirm('确定删除这个工具吗？')) return;
+      await api('/api/admin/tools/' + btn.dataset.delT, { method: 'DELETE' });
+      loadTools();
+    };
+  });
+}
+
+$('resetToolForm').onclick = () => { $('toolForm').reset(); $('tId').value = ''; $('tSlug').disabled = false; $('tEnabled').checked = true; };
+$('toolForm').onsubmit = async e => {
+  e.preventDefault();
+  const id = $('tId').value;
+  const payload = {
+    slug: $('tSlug').value.trim(),
+    name: $('tName').value.trim(),
+    category: $('tCategory').value.trim(),
+    badge: $('tBadge').value.trim(),
+    url: $('tUrl').value.trim(),
+    sort_order: Number($('tSort').value) || 100,
+    summary: $('tSummary').value.trim(),
+    login_required: $('tLoginReq').checked,
+    enabled: $('tEnabled').checked
+  };
+  await api(id ? '/api/admin/tools/' + id : '/api/admin/tools', {
+    method: id ? 'PUT' : 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  $('resetToolForm').click();
+  loadTools();
+};
+
+async function loadLogs() {
+  const action = $('logFilter').value;
+  const { logs } = await api('/api/admin/logs?limit=100' + (action ? '&action=' + encodeURIComponent(action) : ''));
+  $('logsRows').innerHTML = logs.map(l =>
+    '<tr><td style="white-space:nowrap">' + esc((l.created_at || '').slice(0, 19)) + '</td>' +
+    '<td>' + esc(l.username || '游客') + '</td>' +
+    '<td><span class="badge badge-muted">' + esc(l.action) + '</span></td>' +
+    '<td>' + esc([l.target_type, l.target_id, l.detail].filter(Boolean).join(' · ') || '—') + '</td>' +
+    '<td>' + esc(l.ip || '—') + '</td></tr>'
+  ).join('') || '<tr><td colspan="5" class="empty">暂无日志</td></tr>';
+}
+$('logFilter').onchange = loadLogs;
+
+async function boot() {
+  try {
+    const { user } = await api('/api/auth/me');
+    if (!user || user.role !== 'admin') {
+      $('guardMsg').style.display = '';
+      $('guardMsg').innerHTML = '<p style="margin:0 0 12px">仅管理员可访问后台。请先回到首页使用管理员账号登录（首个注册用户会自动成为管理员）。</p><a class="btn-primary" style="display:inline-block;padding:8px 14px;border-radius:9px" href="/">返回首页登录</a>';
+      return;
+    }
+    $('adminApp').style.display = '';
+    loadStats();
+  } catch (e) {
+    $('guardMsg').style.display = '';
+    $('guardMsg').textContent = e.message;
+  }
+}
+boot();
+</script>
+</body>
+</html>

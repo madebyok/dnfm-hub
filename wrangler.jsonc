@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dnfm-hub",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-04-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  "vars": {
+    "MAX_DAILY_REGISTRATIONS": "100",
+    "MAX_IP_REGISTER_PER_HOUR": "5",
+    "MAX_IP_LOGIN_PER_15MIN": "20",
+    "SITE_NAME": "DNF 手游百宝箱"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "dnfm-hub-db",
+      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

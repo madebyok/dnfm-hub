@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#111219">
+<title>DNF 手游百宝箱 · 工具与攻略黄页</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/"><span class="brand-dot"></span><span id="siteName">DNF 手游百宝箱</span></a>
+    <nav class="nav-links" aria-label="主导航">
+      <a class="nav-link active" href="#tools-sec">小工具</a>
+      <a class="nav-link" href="#guides-sec">最新攻略</a>
+      <a class="nav-link" id="adminNavLink" href="/admin.html" style="display:none">管理后台</a>
+    </nav>
+    <div class="user-box" id="userBox">
+      <button type="button" class="btn-primary btn-sm" id="openAuthBtn">登录 / 注册</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1>DNF 手游工具与攻略黄页</h1>
+    <p>常用计算器、养成工具与最新实战攻略一站聚合。登录后可云端同步装备配置、解锁进阶工具与专属攻略。</p>
+    <div class="search-bar">
+      <input type="search" id="searchInput" placeholder="搜索工具、攻略标题或关键词（如：跨界、80级、超凡）..." aria-label="搜索工具与攻略">
+    </div>
+  </section>
+
+  <section id="tools-sec">
+    <div class="sec-head">
+      <h2>实用小工具</h2>
+      <span class="sec-sub" id="toolsCount"></span>
+    </div>
+    <div class="tool-grid" id="toolGrid"></div>
+  </section>
+
+  <section id="guides-sec">
+    <div class="sec-head">
+      <h2>最新攻略</h2>
+      <span class="sec-sub" id="guidesCount"></span>
+    </div>
+    <div class="pills" id="categoryPills"></div>
+    <div class="guide-list" id="guideList"></div>
+  </section>
+</main>
+
+<!-- 登录 / 注册弹窗 -->
+<div class="modal-backdrop" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="authModalTitle">账号登录</h3>
+      <button type="button" class="modal-close btn-ghost" id="closeAuthModal">关闭</button>
+    </div>
+    <div class="tabs">
+      <button type="button" id="tabLogin" class="active">登录</button>
+      <button type="button" id="tabRegister">注册新账号</button>
+    </div>
+    <div class="form-msg" id="authMsg"></div>
+
+    <form id="loginForm">
+      <div class="field">
+        <label for="loginUser">用户名</label>
+        <input type="text" id="loginUser" required autocomplete="username" placeholder="输入用户名">
+      </div>
+      <div class="field">
+        <label for="loginPass">密码</label>
+        <input type="password" id="loginPass" required autocomplete="current-password" placeholder="输入密码">
+      </div>
+      <button type="submit" class="btn-primary" style="width:100%">立即登录</button>
+    </form>
+
+    <form id="registerForm" style="display:none">
+      <div class="quota-note" id="quotaNote">正在获取今日注册名额...</div>
+      <input type="text" id="honeypot" name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;width:1px;height:1px">
+      <div class="field">
+        <label for="regUser">用户名（3~20位，支持中文/字母/数字）</label>
+        <input type="text" id="regUser" required autocomplete="username" placeholder="例如：鬼剑士老哥">
+      </div>
+      <div class="field">
+        <label for="regNick">显示昵称（选填）</label>
+        <input type="text" id="regNick" maxlength="20" placeholder="留空则与用户名相同">
+      </div>
+      <div class="field">
+        <label for="regPass">密码（至少 6 位）</label>
+        <input type="password" id="regPass" required minlength="6" autocomplete="new-password" placeholder="设置登录密码">
+      </div>
+      <div id="turnstileMount" style="margin-bottom:12px"></div>
+      <button type="submit" class="btn-primary" id="regSubmitBtn" style="width:100%">注册并登录</button>
+    </form>
+  </div>
+</div>
+
+<!-- 攻略阅读弹窗 -->
+<div class="modal-backdrop" id="guideModal" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+  <div class="modal modal-lg">
+    <div class="modal-head">
+      <h3 id="guideTitle">攻略详情</h3>
+      <button type="button" class="modal-close btn-ghost" id="closeGuideModal">关闭</button>
+    </div>
+    <div class="guide-meta" id="guideMeta" style="margin-top:0;margin-bottom:14px"></div>
+    <div id="guideBody"></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+
+let currentUser = null;
+let siteConfig = null;
+let allTools = [];
+let allGuides = [];
+let activeCategory = '全部';
+let searchQuery = '';
+
+function esc(str) {
+  return String(str ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function renderMarkdown(md) {
+  const lines = String(md || '').replace(/\r\n/g, '\n').split('\n');
+  let html = '', inUl = false, inOl = false;
+  const closeLists = () => {
+    if (inUl) { html += '</ul>'; inUl = false; }
+    if (inOl) { html += '</ol>'; inOl = false; }
+  };
+  const inline = s => esc(s)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*([^*]+)\*/g, '<em>$1</em>');
+
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) { closeLists(); continue; }
+    if (line.startsWith('### ')) { closeLists(); html += '<h3>' + inline(line.slice(4)) + '</h3>'; continue; }
+    if (line.startsWith('## ')) { closeLists(); html += '<h2>' + inline(line.slice(3)) + '</h2>'; continue; }
+    if (line.startsWith('> ')) { closeLists(); html += '<blockquote>' + inline(line.slice(2)) + '</blockquote>'; continue; }
+    if (line.startsWith('- ') || line.startsWith('* ')) {
+      if (inOl) { html += '</ol>'; inOl = false; }
+      if (!inUl) { html += '<ul>'; inUl = true; }
+      html += '<li>' + inline(line.slice(2)) + '</li>';
+      continue;
+    }
+    const olMatch = line.match(/^\d+\.\s+(.+)$/);
+    if (olMatch) {
+      if (inUl) { html += '</ul>'; inUl = false; }
+      if (!inOl) { html += '<ol>'; inOl = true; }
+      html += '<li>' + inline(olMatch[1]) + '</li>';
+      continue;
+    }
+    closeLists();
+    html += '<p>' + inline(line) + '</p>';
+  }
+  closeLists();
+  return html;
+}
+
+function updateUserUI() {
+  const box = $('userBox');
+  const adminNav = $('adminNavLink');
+  if (currentUser) {
+    const isAdmin = currentUser.role === 'admin';
+    adminNav.style.display = isAdmin ? '' : 'none';
+    box.innerHTML =
+      (isAdmin ? '<a class="btn-sm" style="border:1px solid var(--gold);color:var(--gold);padding:5px 9px;border-radius:8px;font-size:12px" href="/admin.html">后台</a>' : '') +
+      '<span class="user-pill">' + esc(currentUser.nickname) + (isAdmin ? '<span class="role-tag">管理</span>' : '') + '</span>' +
+      '<button type="button" class="btn-ghost btn-sm" id="logoutBtn">退出</button>';
+    $('logoutBtn').onclick = async () => {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      currentUser = null;
+      updateUserUI();
+      renderTools();
+      renderGuides();
+    };
+  } else {
+    adminNav.style.display = 'none';
+    box.innerHTML = '<button type="button" class="btn-primary btn-sm" id="openAuthBtn">登录 / 注册</button>';
+    $('openAuthBtn').onclick = () => openAuthModal('login');
+  }
+}
+
+function renderTools() {
+  const q = searchQuery.toLowerCase();
+  const list = allTools.filter(t => !q || (t.name + t.category + t.summary).toLowerCase().includes(q));
+  $('toolsCount').textContent = '共 ' + list.length + ' 个工具';
+  if (!list.length) {
+    $('toolGrid').innerHTML = '<div class="empty">没有匹配的小工具</div>';
+    return;
+  }
+  $('toolGrid').innerHTML = list.map(t => {
+    const locked = Boolean(t.login_required) && !currentUser;
+    return '<article class="card">' +
+      '<div class="card-top"><div class="card-title">' + esc(t.name) + '</div>' +
+      '<div class="badges">' +
+        (t.badge ? '<span class="badge badge-gold">' + esc(t.badge) + '</span>' : '') +
+        (t.login_required ? '<span class="badge ' + (locked ? 'badge-soul' : 'badge-cyan') + '">' + (locked ? '需登录' : '已解锁') + '</span>' : '<span class="badge badge-muted">免费</span>') +
+      '</div></div>' +
+      '<p class="card-desc">' + esc(t.summary) + '</p>' +
+      '<div class="card-foot"><span>' + esc(t.category) + ' · 使用 ' + Number(t.use_count || 0) + ' 次</span>' +
+      '<button type="button" class="btn-sm ' + (locked ? 'btn-ghost' : 'btn-primary') + '" data-tool="' + esc(t.slug) + '">' + (locked ? '登录使用' : '打开工具 →') + '</button></div>' +
+      '</article>';
+  }).join('');
+
+  $('toolGrid').querySelectorAll('[data-tool]').forEach(btn => {
+    btn.onclick = async () => {
+      const tool = allTools.find(t => t.slug === btn.dataset.tool);
+      if (!tool) return;
+      if (tool.login_required && !currentUser) {
+        openAuthModal('login', '该工具需要登录后使用，请先登录或免费注册');
+        return;
+      }
+      fetch('/api/tools/' + encodeURIComponent(tool.slug) + '/track', { method: 'POST' }).catch(() => {});
+      if (tool.is_external) {
+        window.open(tool.url, '_blank', 'noopener');
+      } else {
+        window.location.href = tool.url;
+      }
+    };
+  });
+}
+
+function renderCategories() {
+  const cats = ['全部', ...new Set(allGuides.map(g => g.category).filter(Boolean))];
+  if (!cats.includes(activeCategory)) activeCategory = '全部';
+  $('categoryPills').innerHTML = cats.map(c =>
+    '<button type="button" class="pill' + (c === activeCategory ? ' active' : '') + '" data-cat="' + esc(c) + '">' + esc(c) + '</button>'
+  ).join('');
+  $('categoryPills').querySelectorAll('.pill').forEach(p => {
+    p.onclick = () => { activeCategory = p.dataset.cat; renderCategories(); renderGuides(); };
+  });
+}
+
+function renderGuides() {
+  const q = searchQuery.toLowerCase();
+  const list = allGuides.filter(g => {
+    if (activeCategory !== '全部' && g.category !== activeCategory) return false;
+    if (!q) return true;
+    return (g.title + g.summary + g.tags + g.category).toLowerCase().includes(q);
+  });
+  $('guidesCount').textContent = '共 ' + list.length + ' 篇攻略';
+  if (!list.length) {
+    $('guideList').innerHTML = '<div class="empty">暂无匹配的攻略</div>';
+    return;
+  }
+  $('guideList').innerHTML = list.map(g => {
+    const locked = Boolean(g.login_required) && !currentUser;
+    const tags = (g.tags || '').split(',').map(s => s.trim()).filter(Boolean)
+      .map(tag => '<span class="badge badge-muted">#' + esc(tag) + '</span>').join('');
+    return '<article class="guide-card" data-guide="' + g.id + '">' +
+      '<div class="card-top"><div class="card-title">' + esc(g.title) + '</div>' +
+      '<div class="badges">' +
+        (g.pinned ? '<span class="badge badge-gold">置顶</span>' : '') +
+        (g.login_required ? '<span class="badge ' + (locked ? 'badge-soul' : 'badge-cyan') + '">' + (locked ? '登录可见' : '已解锁') + '</span>' : '') +
+      '</div></div>' +
+      '<p class="card-desc" style="margin-top:6px">' + esc(g.summary) + '</p>' +
+      '<div class="guide-meta"><span>' + esc(g.category) + '</span><span>·</span><span>阅读 ' + Number(g.view_count || 0) + '</span>' + tags + '</div>' +
+      '</article>';
+  }).join('');
+
+  $('guideList').querySelectorAll('[data-guide]').forEach(card => {
+    card.onclick = () => openGuide(Number(card.dataset.guide));
+  });
+}
+
+async function openGuide(id) {
+  $('guideTitle').textContent = '加载中...';
+  $('guideMeta').innerHTML = '';
+  $('guideBody').innerHTML = '<p class="empty">正在读取攻略内容...</p>';
+  $('guideModal').classList.add('open');
+
+  const res = await fetch('/api/guides/' + id);
+  const data = await res.json();
+  if (!res.ok) {
+    $('guideBody').innerHTML = '<p class="empty">' + esc(data.error || '加载失败') + '</p>';
+    return;
+  }
+  const g = data.guide;
+  $('guideTitle').textContent = g.title;
+  $('guideMeta').innerHTML =
+    '<span class="badge badge-muted">' + esc(g.category) + '</span>' +
+    '<span>阅读 ' + Number(g.view_count || 0) + '</span>' +
+    '<span>更新于 ' + esc((g.updated_at || '').slice(0, 10)) + '</span>';
+
+  if (g.locked) {
+    $('guideBody').innerHTML =
+      '<p class="prose">' + esc(g.summary) + '</p>' +
+      '<div class="lock-box"><p>本篇为登录后可见的进阶攻略，登录或免费注册后即可阅读完整内容。</p>' +
+      '<button type="button" class="btn-primary" id="unlockGuideBtn">立即登录查看</button></div>';
+    $('unlockGuideBtn').onclick = () => {
+      $('guideModal').classList.remove('open');
+      openAuthModal('login', '登录后将自动解锁全部攻略');
+    };
+  } else {
+    $('guideBody').innerHTML = '<div class="prose">' + renderMarkdown(g.content) + '</div>';
+  }
+}
+
+function showAuthMsg(text, type) {
+  const el = $('authMsg');
+  el.textContent = text || '';
+  el.className = 'form-msg' + (text ? ' ' + type : '');
+}
+
+function switchAuthTab(mode) {
+  const isLogin = mode === 'login';
+  $('authModalTitle').textContent = isLogin ? '账号登录' : '注册新账号';
+  $('tabLogin').classList.toggle('active', isLogin);
+  $('tabRegister').classList.toggle('active', !isLogin);
+  $('loginForm').style.display = isLogin ? '' : 'none';
+  $('registerForm').style.display = isLogin ? 'none' : '';
+  if (!isLogin && siteConfig) {
+    const rem = siteConfig.remainingToday;
+    $('quotaNote').textContent = rem > 0
+      ? '防刷保护：全站每日限注册 ' + siteConfig.maxDailyRegistrations + ' 人，今日剩余名额 ' + rem + ' 个。'
+      : '今日注册名额已满（每日限 ' + siteConfig.maxDailyRegistrations + ' 人），请明天再试。';
+    $('regSubmitBtn').disabled = rem <= 0;
+  }
+}
+
+function openAuthModal(mode = 'login', notice = '') {
+  showAuthMsg(notice, notice ? 'ok' : '');
+  switchAuthTab(mode);
+  $('authModal').classList.add('open');
+}
+
+$('tabLogin').onclick = () => { showAuthMsg('', ''); switchAuthTab('login'); };
+$('tabRegister').onclick = () => { showAuthMsg('', ''); switchAuthTab('register'); };
+$('closeAuthModal').onclick = () => $('authModal').classList.remove('open');
+$('closeGuideModal').onclick = () => $('guideModal').classList.remove('open');
+$('authModal').onclick = e => { if (e.target === $('authModal')) $('authModal').classList.remove('open'); };
+$('guideModal').onclick = e => { if (e.target === $('guideModal')) $('guideModal').classList.remove('open'); };
+
+$('loginForm').onsubmit = async e => {
+  e.preventDefault();
+  showAuthMsg('', '');
+  const res = await fetch('/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      username: $('loginUser').value.trim(),
+      password: $('loginPass').value
+    })
+  });
+  const data = await res.json();
+  if (!res.ok) { showAuthMsg(data.error || '登录失败', 'err'); return; }
+  currentUser = data.user;
+  $('authModal').classList.remove('open');
+  $('loginForm').reset();
+  updateUserUI();
+  renderTools();
+  renderGuides();
+};
+
+$('registerForm').onsubmit = async e => {
+  e.preventDefault();
+  showAuthMsg('', '');
+  const res = await fetch('/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      username: $('regUser').value.trim(),
+      nickname: $('regNick').value.trim(),
+      password: $('regPass').value,
+      website: $('honeypot').value
+    })
+  });
+  const data = await res.json();
+  if (!res.ok) { showAuthMsg(data.error || '注册失败', 'err'); return; }
+  currentUser = data.user;
+  if (siteConfig) {
+    siteConfig.todayRegistrations++;
+    siteConfig.remainingToday = Math.max(0, siteConfig.remainingToday - 1);
+  }
+  $('authModal').classList.remove('open');
+  $('registerForm').reset();
+  updateUserUI();
+  renderTools();
+  renderGuides();
+};
+
+$('searchInput').oninput = e => {
+  searchQuery = e.target.value.trim();
+  renderTools();
+  renderGuides();
+};
+
+async function boot() {
+  const [cfgRes, toolsRes, guidesRes] = await Promise.all([
+    fetch('/api/config'),
+    fetch('/api/tools'),
+    fetch('/api/guides')
+  ]);
+  siteConfig = await cfgRes.json();
+  currentUser = siteConfig.user;
+  if (siteConfig.siteName) {
+    $('siteName').textContent = siteConfig.siteName;
+    document.title = siteConfig.siteName + ' · 工具与攻略黄页';
+  }
+  allTools = (await toolsRes.json()).tools || [];
+  allGuides = (await guidesRes.json()).guides || [];
+  updateUserUI();
+  renderTools();
+  renderCategories();
+  renderGuides();
+}
+
+boot();
+</script>
+</body>
+</html>
