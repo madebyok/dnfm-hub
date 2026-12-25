@@ -322,6 +322,23 @@ textarea{min-height:130px;resize:vertical;line-height:1.6}
   border-radius:0 8px 8px 0;
   color:#dcd6e8;
 }
+.prose figure.md-img{
+  margin:14px 0;
+  text-align:center;
+}
+.prose figure.md-img img{
+  display:block;
+  width:100%;
+  height:auto;
+  border-radius:10px;
+  border:1px solid var(--edge);
+  cursor:zoom-in;
+}
+.prose figure.md-img figcaption{
+  margin-top:6px;
+  font-size:12px;
+  color:var(--dim);
+}
 .lock-box{
   margin-top:16px;
   padding:20px;

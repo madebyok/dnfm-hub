@@ -166,6 +166,17 @@ function renderMarkdown(md) {
   for (const raw of lines) {
     const line = raw.trim();
     if (!line) { closeLists(); continue; }
+    const imgMatch = line.match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
+    if (imgMatch) {
+      closeLists();
+      const alt = esc(imgMatch[1]);
+      const src = imgMatch[2];
+      if (src.startsWith('/') || src.startsWith('https://') || src.startsWith('http://')) {
+        const safeSrc = esc(src);
+        html += '<figure class="md-img"><a href="' + safeSrc + '" target="_blank" rel="noopener"><img src="' + safeSrc + '" alt="' + alt + '" loading="lazy"></a><figcaption>' + (alt ? alt + ' · ' : '') + '点击图片可查看原图放大</figcaption></figure>';
+      }
+      continue;
+    }
     if (line.startsWith('### ')) { closeLists(); html += '<h3>' + inline(line.slice(4)) + '</h3>'; continue; }
     if (line.startsWith('## ')) { closeLists(); html += '<h2>' + inline(line.slice(3)) + '</h2>'; continue; }
     if (line.startsWith('> ')) { closeLists(); html += '<blockquote>' + inline(line.slice(2)) + '</blockquote>'; continue; }
