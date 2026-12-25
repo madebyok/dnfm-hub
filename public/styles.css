@@ -263,7 +263,7 @@ textarea{min-height:130px;resize:vertical;line-height:1.6}
   padding:20px;
   box-shadow:0 20px 60px rgba(0,0,0,.55);
 }
-.modal.modal-lg{max-width:760px}
+.modal.modal-lg{max-width:960px}
 .modal-head{
   display:flex;
   align-items:center;
